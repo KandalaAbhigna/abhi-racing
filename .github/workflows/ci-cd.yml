@@ -1,0 +1,80 @@
+# Abhi Racing pipeline: test -> build image -> smoke-test the container -> publish.
+#
+#   Pull request  : runs stages 1 and 2 (proves the change works), publishes nothing.
+#   Push to main  : runs all stages and publishes the image to GitHub Container Registry (GHCR).
+#
+# Publishing a tested image (not auto-deploying it) is "continuous delivery":
+# every build on main is ready to run, and a person chooses when to deploy it.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# If you push twice quickly, cancel the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write     # lets the built-in GITHUB_TOKEN push to GHCR, no extra secrets needed
+
+jobs:
+  test:
+    name: 1. Unit and integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+  build:
+    name: 2. Build and smoke-test the image, 3. publish (main only)
+    needs: test                     # only build if the tests passed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the image name and tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}     # made lowercase for you
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build the image
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t abhi-racing:ci .
+
+      - name: Smoke test (start the container and call /healthz)
+        run: |
+          docker run -d --name racing -p 8080:8080 abhi-racing:ci
+          for i in $(seq 1 20); do
+            if curl -fs http://localhost:8080/healthz; then echo; echo "Container is healthy"; exit 0; fi
+            sleep 1
+          done
+          echo "Container never became healthy. Logs:"
+          docker logs cup
+          exit 1
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the image
+        if: github.event_name == 'push'
+        run: |
+          for tag in ${{ join(fromJSON(steps.meta.outputs.json).tags, ' ') }}; do
+            docker tag abhi-racing:ci "$tag"
+            docker push "$tag"
+            echo "Published $tag" >> "$GITHUB_STEP_SUMMARY"
+          done

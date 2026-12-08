@@ -1,0 +1,12 @@
+{
+  "name": "abhi-racing",
+  "version": "1.0.0",
+  "description": "Abhi Racing: real-time racing for up to 5 players on phones, packaged in a container with a simple CI/CD pipeline",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=22" },
+  "private": true
+}

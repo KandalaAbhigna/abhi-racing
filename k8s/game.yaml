@@ -1,0 +1,61 @@
+# Kubernetes manifest for Abhi Racing.
+#   kubectl apply -f k8s/game.yaml
+#   kubectl port-forward service/abhi-racing 8080:80     # then open http://localhost:8080
+#
+# Change the image below if your GitHub username or repo name is different.
+# GHCR image names are always lowercase.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: abhi-racing
+  labels: { app: abhi-racing }
+spec:
+  # ONE replica on purpose. Race rooms (up to 5 players each) live in the server's memory: the app is stateful.
+  # With 2+ replicas, two friends could land on different pods and never find each other's room.
+  # Scaling out would need sticky sessions or a shared store such as Redis (see README).
+  replicas: 1
+  selector:
+    matchLabels: { app: abhi-racing }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # start the new pod before stopping the old one
+  template:
+    metadata:
+      labels: { app: abhi-racing }
+    spec:
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000                  # the "node" user in the image
+      containers:
+        - name: game
+          image: ghcr.io/kandalaabhigna/abhi-racing:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - { name: PORT, value: "8080" }
+          readinessProbe:                # only send traffic when the server says it is ready
+            httpGet: { path: /readyz, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:                 # restart the container if it stops answering
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: abhi-racing
+spec:
+  selector: { app: abhi-racing }
+  ports:
+    - port: 80
+      targetPort: 8080

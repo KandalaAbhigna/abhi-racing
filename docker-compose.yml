@@ -1,0 +1,19 @@
+# Run the whole game with one command:  docker compose up --build
+# Then open http://localhost:8080 (friends on your network use http://<your-ip>:8080)
+services:
+  game:
+    build:
+      context: .
+      args:
+        APP_VERSION: compose
+    image: abhi-racing:local
+    ports:
+      - "8080:8080"           # host:container
+    environment:
+      MAX_ROOMS: "200"
+    restart: unless-stopped   # come back up if it crashes or the machine reboots
+    stop_grace_period: 10s    # time allowed for the clean shutdown on SIGTERM
+    read_only: true           # the game never writes to disk, so lock the filesystem
+    cap_drop: [ALL]           # drop Linux privileges it does not need
+    security_opt:
+      - no-new-privileges:true

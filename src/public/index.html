@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Abhi Racing</title>
+<meta name="claude:search" content="Abhi Racing is a top-down multiplayer racing game for phones. Up to five players race on a five-lane circuit lined with shipping containers, with computer cars, tilt or button steering and a minimap. It installs to the home screen like an arcade racing app.">
+<meta name="description" content="Race up to 5 friends on a 5-lane track. Works on phones, installs like an app.">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Abhi Racing">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE arcade racing app: loud, fast, clear on a small screen
+   IDEA a night race at a container port; the five car colours are the lane colours
+   PICTURE the live track fills the whole screen behind every menu (a computer race runs on the home screen)
+   COLOUR night navy ground, racing orange for action, lime for go, five car colours
+   TYPE Russo One (racing display) + Inter
+   LAYOUT full-screen canvas; menus are cards on the left (landscape) or full width (portrait); race HUD in the corners, pedals at the bottom */
+:root{--bg:#0b1020;--card:#141b33;--card2:#1b2442;--line:#2b3762;--ink:#f2f5ff;--mute:#a3b0d6;--go:#7bdc3b;--act:#ff6a1a;--bad:#ff5a52;--btn:76px;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:16px/1.45 Inter,system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+h1,h2,.brand,.code,.place{font-family:"Russo One",Inter,sans-serif;font-weight:400;letter-spacing:.01em;margin:0}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Race track"></canvas>
+
+<style>
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));z-index:5;pointer-events:none}
+.top>*{pointer-events:auto}
+.pill{font-size:13px;color:var(--mute);background:#0b1020cc;border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.pill.on{color:var(--go);border-color:#7bdc3b77}
+.icon{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#0b1020cc;display:grid;place-items:center;padding:0}
+.icon svg{width:22px;height:22px;fill:currentColor}
+.screen{position:fixed;inset:0;display:flex;align-items:center;padding:calc(64px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));z-index:3;pointer-events:none}
+.screen>.card{pointer-events:auto}
+.card{width:min(430px,100%);max-height:100%;overflow:auto;background:color-mix(in srgb,var(--card) 95%,transparent);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 24px 60px #0009;-webkit-overflow-scrolling:touch}
+.brand{font-size:clamp(34px,9vw,46px);line-height:1;font-style:italic}
+.brand span{color:var(--act);display:block}
+.tag{color:var(--mute);margin:8px 0 14px}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px}
+input[type=text]{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:#0b1020;padding:0 14px;font-size:16px;user-select:text;-webkit-user-select:text}
+.btn{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card2);padding:0 16px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--act);border-color:var(--act);color:#1b0a00}
+.btn.go{background:var(--go);border-color:var(--go);color:#0b1020}
+.btn.ghost{background:none}
+.btn[disabled]{opacity:.45}
+.wide{width:100%}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.row>*{flex:1}
+.divider{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:16px 0 8px}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px}
+.opt>span{color:var(--mute);font-size:15px}
+.stepper{display:flex;align-items:center;gap:4px}
+.stepper button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:20px;font-weight:700;padding:0}
+.stepper output{min-width:2.2ch;text-align:center;font-weight:700;font-size:18px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:0 12px;min-height:40px;font-size:14px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--act);color:#1b0a00}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.err{color:var(--bad)}
+.cols{display:grid;gap:0 22px}
+@media (orientation:portrait){.screen{align-items:flex-end}.card{width:100%}}
+@media (orientation:landscape) and (max-height:520px){.card.two{width:min(800px,100%)}.card.two .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.card.two .divider{margin-top:2px}}
+@media (orientation:landscape) and (max-height:520px){.screen{padding-top:calc(60px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom))}.card{padding:14px 16px}.brand{font-size:30px}.brand span{display:inline;margin-left:8px}.tag{margin:4px 0 6px}}
+</style>
+<header class="top" id="top">
+  <span class="pill" id="status" hidden></span>
+  <button class="icon" id="openSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+</header>
+
+<section class="screen" id="home">
+  <div class="card two"><div class="cols"><div>
+    <h1 class="brand">Abhi<span>Racing</span></h1>
+    <p class="tag">Up to 5 friends. One track. Five lanes.</p>
+    <label for="name">Your name</label>
+    <input type="text" id="name" maxlength="14" autocomplete="nickname" placeholder="Driver">
+    <div id="online">
+      <button class="btn primary wide" id="create" style="margin-top:12px">Create a room</button>
+      <div class="row"><input type="text" id="code" maxlength="4" placeholder="Room code" aria-label="Room code" style="text-transform:uppercase;flex:2"><button class="btn" id="join">Join</button></div>
+    </div>
+    </div><div>
+    <div class="divider">or practice offline</div>
+    <div class="opt"><span>Computer cars</span><div class="stepper" data-key="pBots" data-min="0" data-max="4"><button aria-label="Fewer">−</button><output>3</output><button aria-label="More">+</button></div></div>
+    <div class="opt"><span>Laps</span><div class="stepper" data-key="pLaps" data-min="1" data-max="5"><button aria-label="Fewer laps">−</button><output>3</output><button aria-label="More laps">+</button></div></div>
+    <div class="opt"><span>Difficulty</span><div class="seg" data-key="pLevel"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div></div>
+    <button class="btn go wide" id="practice" style="margin-top:8px">Practice</button>
+    <p class="hint err" id="err"></p>
+    <button class="btn ghost wide" id="install" hidden>Install app on this phone</button>
+    <p class="hint" id="iosHint" hidden>To install on iPhone: tap Share, then <b>Add to Home Screen</b>.</p>
+    <p class="hint" id="keysHint">Keyboard: arrows or W A S D. Space brakes.</p>
+  </div></div></div>
+</section>
+
+<style>
+.roomhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.roomhead small{color:var(--mute);font-size:13px}
+.code{font-size:44px;line-height:1;letter-spacing:.08em;color:var(--act)}
+.lanes{list-style:none;margin:16px 0 6px;padding:0;display:grid;gap:6px}
+.lanes li{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 6px 0 12px;border-radius:12px;background:#0b1020;border:1px solid var(--line)}
+.lanes li.empty{border-style:dashed;color:var(--mute)}
+.lanes .car{width:26px;height:14px;border-radius:4px;flex:none}
+.lanes .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lanes .tag2{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.lanes .x,.lanes .add{min-height:38px;border-radius:9px;border:1px solid var(--line);background:var(--card2);padding:0 10px;font-size:14px;font-weight:600}
+@media (orientation:landscape) and (max-height:520px){.lanes{margin-top:8px;gap:4px}.lanes li{min-height:38px}.lanes .x,.lanes .add{min-height:32px}.code{font-size:32px}.roomhead .btn{min-height:44px}}
+</style>
+<section class="screen" id="room" hidden>
+  <div class="card two"><div class="cols"><div>
+    <div class="roomhead">
+      <div><small>Room code</small><div class="code" id="roomCode">----</div></div>
+      <button class="btn" id="share">Invite friends</button>
+    </div>
+    <ol class="lanes" id="lanes"></ol>
+    </div><div>
+    <div id="hostBox">
+      <div class="opt"><span>Laps</span><div class="stepper" data-key="rLaps" data-min="1" data-max="5"><button aria-label="Fewer laps">−</button><output>3</output><button aria-label="More laps">+</button></div></div>
+      <div class="opt"><span>Computer cars</span><div class="seg" data-key="rLevel"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div></div>
+      <button class="btn go wide" id="start" style="margin-top:8px">Start race</button>
+    </div>
+    <p class="hint" id="guestNote" hidden></p>
+    <button class="btn ghost wide" id="leaveRoom" style="margin-top:8px">Leave room</button>
+  </div></div></div>
+</section>
+
+<style>
+.race{display:block;padding:0;pointer-events:none}
+.hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;gap:10px;align-items:flex-start}
+.hudbox{background:#0b1020cc;border:1px solid var(--line);border-radius:14px;padding:6px 12px 8px;min-width:96px}
+.place{font-size:40px;line-height:1}
+.place sup{font-size:16px;margin-left:2px}
+.place small{font-family:Inter;font-size:14px;color:var(--mute);margin-left:4px}
+.hudsub{display:flex;gap:10px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.menubtn{pointer-events:auto}
+.speed{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font:700 22px "Russo One",Inter,sans-serif;background:#0b1020aa;border-radius:12px;padding:4px 12px;white-space:nowrap}
+.speed small{font:600 12px Inter;color:var(--mute)}
+.cmsg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;font:400 clamp(28px,7vw,48px) "Russo One",Inter,sans-serif;text-shadow:0 3px 0 #0008;white-space:nowrap}
+.cmsg.big{font-size:clamp(80px,22vw,140px);color:#ffd23f}
+.cmsg.go{color:var(--go)}
+.cmsg.warn{color:var(--bad)}
+.cmsg.info{font-size:20px;font-family:Inter;font-weight:700;background:#0b1020cc;border-radius:12px;padding:6px 14px}
+.controls{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 max(14px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));pointer-events:auto;touch-action:none}
+.controls.swap{flex-direction:row-reverse}
+.cluster{display:flex;gap:12px;align-items:flex-end}
+.pad{width:var(--btn);height:var(--btn);border-radius:22px;border:2px solid #ffffff33;background:#0b1020a8;font:700 15px Inter;display:grid;place-items:center;padding:0;-webkit-touch-callout:none}
+.pad svg{width:34%;height:34%;fill:currentColor}
+.pad.gas{height:calc(var(--btn)*1.35);background:#7bdc3b30;border-color:#7bdc3b88}
+.pad.brk{background:#ff5a5228;border-color:#ff5a5288}
+.pad.on{background:#ffffff55;border-color:#fff}
+.controls.large{--btn:96px}
+.overlay{position:absolute;inset:0;margin:auto;height:max-content;max-height:calc(100% - 24px);pointer-events:auto}
+.res{list-style:none;padding:0;margin:14px 0;display:grid;gap:6px}
+.res li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b1020}
+.res li.me{outline:2px solid var(--act)}
+.res .pos{font:400 20px "Russo One",Inter;width:1.6em}
+.res .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.res .car{width:22px;height:12px;border-radius:3px;flex:none}
+@media (pointer:fine) and (hover:hover){.controls.auto{display:none}}
+@media (orientation:landscape) and (max-height:520px){.res{margin:8px 0;gap:4px}.res li{padding:5px 12px}.overlay{padding:12px 16px}}
+@media (max-width:600px){.speed{top:calc(88px + env(safe-area-inset-top));bottom:auto;left:max(10px,env(safe-area-inset-left));transform:none}}
+</style>
+<section class="screen race" id="race" hidden>
+  <div class="hud">
+    <div class="hudbox"><div class="place" id="hPlace">1<sup>st</sup><small>/5</small></div><div class="hudsub"><span id="hLap">Lap 1/3</span><span id="hTime">0:00.0</span></div></div>
+    <button class="icon menubtn" id="menuBtn" aria-label="Pause menu"><svg viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
+  </div>
+  <div class="cmsg" id="cMsg"></div>
+  <div class="speed" id="hSpeed">0 <small>km/h</small></div>
+  <div class="controls auto" id="controls">
+    <div class="cluster" id="steerPads">
+      <button class="pad" data-k="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></button>
+      <button class="pad" data-k="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z"/></svg></button>
+    </div>
+    <div class="cluster">
+      <button class="pad brk" data-k="down" aria-label="Brake">BRAKE</button>
+      <button class="pad gas" data-k="up" aria-label="Gas" id="gasPad">GAS</button>
+    </div>
+  </div>
+  <div class="card overlay" id="results" hidden>
+    <h2 id="resTitle">Finished</h2>
+    <ol class="res" id="resList"></ol>
+    <div class="row" id="resBtns"></div>
+    <p class="hint" id="resNote"></p>
+  </div>
+  <div class="card overlay" id="menu" hidden>
+    <h2>Paused</h2>
+    <p class="hint" id="menuNote"></p>
+    <div style="display:grid;gap:8px;margin-top:12px">
+      <button class="btn go" id="resume">Resume</button>
+      <button class="btn" id="menuSettings">Settings</button>
+      <button class="btn" id="fullscreen">Full screen</button>
+      <button class="btn ghost" id="quit">Leave race</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.modal{position:fixed;inset:0;z-index:20;background:#0b1020b3;display:grid;place-items:center;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.modal .card{width:min(460px,100%)}
+.sethead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.sethead h2{font-size:26px}
+.group{margin-top:14px}
+.group h3{font-size:13px;color:var(--mute);margin:0 0 4px;font-weight:600}
+.sw{position:relative;width:52px;height:30px;flex:none}
+.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:background .15s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked+i{background:var(--go)}
+.sw input:checked+i::after{transform:translateX(22px)}
+.sw input:focus-visible+i{outline:3px solid var(--go);outline-offset:2px}
+input[type=range]{width:150px;accent-color:var(--act)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;background:#0b1020f0;border:1px solid var(--line);border-radius:12px;padding:10px 16px;max-width:calc(100% - 24px);opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
+.toast.on{opacity:1}
+</style>
+<div class="modal" id="settings" hidden>
+  <div class="card" role="dialog" aria-label="Settings">
+    <div class="sethead"><h2>Settings</h2><button class="btn go" id="closeSettings">Done</button></div>
+    <div class="group"><h3>Controls</h3>
+      <div class="opt"><span>Steering</span><div class="seg" data-set="controls"><button data-v="buttons">Buttons</button><button data-v="tilt">Tilt phone</button></div></div>
+      <div class="opt" id="tiltRow"><span>Tilt sensitivity</span><input type="range" id="tiltSens" min="0.5" max="2" step="0.1" aria-label="Tilt sensitivity"></div>
+      <div class="opt" id="calRow"><span>Hold the phone how you like to drive, then</span><button class="btn" id="calibrate" style="min-height:40px">Calibrate</button></div>
+      <div class="opt" id="invRow"><span>Reverse tilt direction</span><label class="sw"><input type="checkbox" data-set="tiltInvert"><i></i></label></div>
+      <div class="opt"><span>Auto-gas (just steer and brake)</span><label class="sw"><input type="checkbox" data-set="autoGas"><i></i></label></div>
+      <div class="opt"><span>Pedals on the left</span><label class="sw"><input type="checkbox" data-set="swap"><i></i></label></div>
+      <div class="opt"><span>Button size</span><div class="seg" data-set="btnSize"><button data-v="normal">Normal</button><button data-v="large">Large</button></div></div>
+    </div>
+    <div class="group"><h3>Feel</h3>
+      <div class="opt"><span>Sound</span><label class="sw"><input type="checkbox" data-set="sound"><i></i></label></div>
+      <div class="opt"><span>Vibration (Android)</span><label class="sw"><input type="checkbox" data-set="vibrate"><i></i></label></div>
+    </div>
+    <div class="group"><h3>View</h3>
+      <div class="opt"><span>Camera</span><div class="seg" data-set="zoom"><button data-v="near">Near</button><button data-v="normal">Normal</button><button data-v="far">Far</button></div></div>
+      <div class="opt"><span>Minimap</span><label class="sw"><input type="checkbox" data-set="minimap"><i></i></label></div>
+      <div class="opt"><span>Name tags</span><label class="sw"><input type="checkbox" data-set="names"><i></i></label></div>
+      <div class="opt"><span>Graphics</span><div class="seg" data-set="quality"><button data-v="high">High</button><button data-v="low">Battery saver</button></div></div>
+      <div class="opt"><span>Speed</span><div class="seg" data-set="units"><button data-v="kmh">km/h</button><button data-v="mph">mph</button></div></div>
+    </div>
+    <button class="btn ghost wide" id="resetSettings" style="margin-top:14px">Reset to defaults</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/shared/game.js"></script>
+<script src="/client.js"></script>
+</body>
+</html>
